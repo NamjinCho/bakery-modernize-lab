@@ -38,3 +38,43 @@
 ## 리뷰 뒤 확인
 
 `check.py all`은 리뷰에서 돌리지 않았고, 수정 대화에서 리뷰 전에 돌렸다: `[완료 확인] 공통 테스트 통과` · 문제 3 회귀 7개 중 7개 · 재현 2개 중 2개 · 그 밖 1개 중 1개.
+
+---
+
+# 두 번째 리뷰 (requesting-code-review)
+
+- 리뷰 범위: `fixed-2` .. `HEAD`(`21c9ad1`, `fixed-3`)
+- 명세: `docs/request-3.md` · `docs/rules-3.md` · `harness/CONTRACT-3.md`
+
+**결론: 병합 가능. 필수 수정은 없다.** 앱 코드는 `reservations/views.py`의 조건 두 곳(51줄 · 66줄)만 바뀌었다.
+
+## 확인한 결과
+
+| 구분 | 항목 | 결과 | 근거 (파일:줄 또는 명령 출력) |
+|---|---|---|---|
+| 범위 | 바뀐 앱 파일 | 수정 파일 하나뿐 | `git diff fixed-2 HEAD`: `reservations/views.py` · `notes/FEATURE_MAP.md` · `notes/review-3.md` |
+| 범위 | 테스트 · 검증 도구 · seed · `docs/` | `baseline-3` 뒤 변경 없음 | `git diff --stat baseline-3 HEAD -- …` 출력 없음 |
+| 요청 | 휴무 요일(RP1) | 충족 | `reservations/views.py:51` `weekday()`는 `reservations/models.py:14`의 0=월 규약과 같음 |
+| 요청 | 하루 한도(RP6) | 충족 | `reservations/views.py:66` `pickup_at__date`는 서울 날짜 기준(`bakery/settings.py:59`), `reservations/status.py:25`와 같음 |
+| 요청 | 화면으로 다시 해 본 5경우 | before 2 → after 5 | 저장된 `harness/results/3/measure-before.json` · `measure-after.json`(다시 재지 않음) |
+| 기능 유지 | 안내 순서 · 문구 · 저장과 알림 | 그대로 | diff에 해당 줄 변경 없음 |
+| 코드 품질 | 테스트 값에 맞춘 분기나 상수 | 없음 | `reservations/views.py:51` · `:66` |
+| 테스트 | 문제 3 검사 | 통과 | `[회귀 테스트] 7개 중 7개 통과` · `[재현 테스트] 2개 중 2개 통과` · `[그 밖의 테스트] test_3_ids.py — 1개 중 1개 통과` |
+| 테스트 | 전체 완료 확인 | 통과 | `check.py all`: `[완료 확인] 공통 테스트 통과` |
+
+- `[범위]` 줄은 `--label after`에서만 나와, 범위는 `git diff`로 확인했다.
+- 뮤테이션은 돌리지 않았다.
+
+## 지적
+
+### 필수 수정
+
+없음
+
+### 참고
+
+| 번호 | 파일:줄 | 내용 | 고칠 방법 |
+|---|---|---|---|
+| 1 | `reservations/tests/test_3_features.py:30-33` · `test_3_problem.py:28-31` | 다른 상품 · 다른 매장의 같은 날 예약을 합계에 넣지 않는지 확인하는 테스트가 없다. `views.py:66`에서 `store=store`나 `product=product`가 빠져도 통과할 것으로 보인다(추측). 지금 코드는 두 조건을 모두 갖고 있다. | 베이스라인 뒤라 지금은 고치지 않는다. 기준을 새로 잡을 때 다른 상품 · 다른 매장 행을 더한다. |
+| 2 | `reservations/views.py:65-78` (전부터 있음, 추측) | 합계를 읽고 저장하는 사이에 잠금이 없어 동시 요청이 하루 한도를 넘길 수 있다. 재현하지 않았다. | 별도 요청으로 다룬다. |
+| 3 | `reservations/views.py:35` · `:42` · `:58` (전부터 있음, 추측) | 직접 만든 POST로 `11:00+09:00` 같은 시각을 보내면 400이 아니라 500 오류가 날 것으로 보인다. 화면 입력칸에서는 나오지 않는 값이다. | 별도 작업에서 시간대가 붙은 값을 입력 오류로 처리한다. |

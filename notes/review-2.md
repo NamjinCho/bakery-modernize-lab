@@ -42,3 +42,46 @@
 |---|---|---|---|
 | 1 | `catalog/context_processors.py:14` | 이제 모든 화면이 `discount_rate(tier)`를 실행한다. 세션의 등급이 설정에 없으면 모든 화면에서 `KeyError`가 난다. 지금은 `set_tier`가 `basic`과 `gold`만 받으므로(`catalog/shop_views.py:30`) 생기지 않는다. | 지금은 고치지 않아도 된다. 등급 이름을 바꾸거나 없앨 때 기존 세션 처리를 함께 정한다. |
 | 2 | `harness/CONTRACT-2.md` 「영향 범위」 | 등급 선택, 장바구니 제목의 등급, 머리글의 장바구니 개수는 전용 테스트가 없다(표에 이유가 적혀 있음). 해당 코드는 바뀌지 않았다. | 원하면 화면에서 눈으로 확인한다. |
+
+---
+
+# 두 번째 리뷰 (requesting-code-review)
+
+- 리뷰 범위: `baseline-2` .. `fixed-2`
+- 명세: `docs/request-2.md` · `docs/rules-2.md` · `harness/CONTRACT-2.md`
+
+**결론: 병합 가능. 필수 수정은 없다.**
+
+## 확인한 결과
+
+| 구분 | 항목 | 결과 | 근거(파일:줄 또는 명령 출력) |
+|---|---|---|---|
+| 범위 | 앱 코드 변경이 「수정 파일」 4개와 일치 | 통과 | `git diff --stat baseline-2 fixed-2`: 앱 파일 4개와 `notes/FEATURE_MAP.md` · `notes/review-2.md`만 바뀜 |
+| 범위 | 테스트 · 검증 기준 · 검증 도구 · seed · `docs/` | 변경 없음 | 같은 출력 |
+| 회귀 | P1~P4 | 통과 | `[회귀 테스트] 4개 중 4개 통과` |
+| 재현 | C1 · G1 · G2 | 통과 | `[재현 테스트] 3개 중 3개 통과` |
+| 그 밖 | ID 검사 | 통과 | `[그 밖의 테스트] test_2_ids.py — 5개 중 5개 통과` |
+| 영향 범위 | 테스트 없는 기능 | 없음 | `[영향 범위] 바꿀 코드 7곳 → 영향을 받는 기능 7개 · 그중 테스트가 없는 기능 0개` |
+| 규칙 | P1 일반 등급은 정가, P2 10원 미만 버림 | 충족 | `catalog/templatetags/member.py:21-24`(정수 계산) |
+| 규칙 | P3 줄 금액과 합계 | 충족 | `catalog/shop_views.py:63-67` · `:82-88` |
+| 규칙 | P4 배너 할인율 = 적용 할인율 | 충족 | `catalog/context_processors.py:14` · `templates/partials/header_extra.html:11` |
+| 제약 1 · 2 | 설정 한 곳에서만 읽고, 화면 코드에 숫자 없음 | 충족 | 설정 참조는 `catalog/templatetags/member.py:15` 한 곳 |
+| 제약 3 · 4 | 설정값 · 금액 형식 · 화면 구성 | 유지 | `bakery/settings.py:69`는 gold 10 그대로. 템플릿은 배너 숫자 한 곳만 변경 |
+
+- `check.py 2`를 `--label` 없이 지금 HEAD(문제 3 수정 포함)에서 돌렸다. 문제 2의 앱 파일은 `fixed-2`와 같다.
+- `[범위]` 줄은 `--label after`에서만 나와 확인하지 않았고, git diff로 대신 확인했다.
+- 뮤테이션과 전체 `manage.py test`는 돌리지 않았다.
+
+## 지적
+
+### 필수 수정
+
+없음
+
+### 참고
+
+| 번호 | 파일:줄 | 내용 | 고칠 방법 |
+|---|---|---|---|
+| 1 | `catalog/context_processors.py:14` | 모든 화면이 `discount_rate(tier)`를 실행한다. 세션에 설정에 없는 등급이 남으면 모든 화면이 `KeyError`가 된다. 지금은 `set_tier`가 `basic` · `gold`만 받고(`catalog/shop_views.py:30`) 세션이 서명 쿠키라 생기지 않는다. | 지금은 고치지 않아도 된다. 등급 이름을 바꾸거나 없앨 때 기존 세션 처리를 함께 정한다. |
+| 2 | `catalog/templatetags/member.py:13-24` | 가격 계산 규칙이 `templatetags` 안에 있고 뷰와 컨텍스트 프로세서가 여기서 가져다 쓴다. 동작에는 문제가 없다. | 쓰는 곳이 더 늘면 `catalog/pricing.py`로 옮기고 필터는 감싸기만 한다. |
+| 3 | `notes/FEATURE_MAP.md` F-PRICING-008 행 | 테스트 칸이 비어 있다(수정 전부터). 목록의 회원가는 P2 테스트의 `"list"` 값이 확인한다. 선별 실행에서 이 행이 걸리면 전부 돌리게 된다. | 원하면 값이 P2 테스트로 지켜진다는 것을 적는다. 테스트 ID를 그대로 옮기면 ID 검사에 걸릴 수 있다(추측). |
